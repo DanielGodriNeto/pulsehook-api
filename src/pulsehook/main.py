@@ -1,4 +1,4 @@
-"""FastAPI application entrypoint for PulseHook API v0.2.0."""
+"""FastAPI application entrypoint for PulseHook API v0.3.0."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -9,8 +9,15 @@ from fastapi.openapi.utils import get_openapi
 from pydantic import BaseModel, Field
 
 from pulsehook.adapters.memory.repositories import (
+    InMemoryAnalyticsRepository,
     InMemoryTaskRepository,
     InMemoryWebhookRepository,
+)
+from pulsehook.adapters.postgres.database import DatabaseSessionManager
+from pulsehook.adapters.postgres.repositories import (
+    PostgresAnalyticsRepository,
+    PostgresTaskRepository,
+    PostgresWebhookRepository,
 )
 from pulsehook.api.v1 import api_v1_router
 from pulsehook.core.config import Settings, get_settings
@@ -23,7 +30,7 @@ class HealthResponse(BaseModel):
 
     status: str = Field(examples=["ok"])
     service: str = Field(examples=["pulsehook-api"])
-    version: str = Field(examples=["0.2.0"])
+    version: str = Field(examples=["0.3.0"])
     environment: str = Field(examples=["development"])
     uptime_seconds: float = Field(ge=0.0, examples=[12.45])
     timestamp: datetime
@@ -37,14 +44,20 @@ TAGS_METADATA: list[dict[str, str]] = [
     {
         "name": "Tasks",
         "description": (
-            "Task lifecycle CRUD with state-machine validation, dual pagination "
-            "(cursor/offset), and RFC 9457 error responses."
+            "Task lifecycle CRUD with state-machine validation, SQL keyset/offset pagination, "
+            "and RFC 9457 error responses."
         ),
     },
     {
         "name": "Webhooks",
         "description": (
             "Webhook subscription registry, dual pagination, and dry-run payload preview."
+        ),
+    },
+    {
+        "name": "Analytics",
+        "description": (
+            "Aggregated task and webhook insights powered by SQL CTEs and Window Functions."
         ),
     },
 ]
@@ -76,6 +89,25 @@ def _normalize_openapi_problem_responses(schema: dict[str, object]) -> None:
             }
 
 
+def _wire_repositories(application: FastAPI, settings: Settings) -> DatabaseSessionManager | None:
+    """Configure PostgreSQL 16 or in-memory repositories on application.state."""
+    if settings.database_url:
+        db = DatabaseSessionManager(settings.database_url)
+        application.state.db = db
+        application.state.task_repo = PostgresTaskRepository(db)
+        application.state.webhook_repo = PostgresWebhookRepository(db)
+        application.state.analytics_repo = PostgresAnalyticsRepository(db)
+        return db
+
+    task_repo = InMemoryTaskRepository()
+    webhook_repo = InMemoryWebhookRepository()
+    application.state.db = None
+    application.state.task_repo = task_repo
+    application.state.webhook_repo = webhook_repo
+    application.state.analytics_repo = InMemoryAnalyticsRepository(task_repo, webhook_repo)
+    return None
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build and configure the FastAPI application instance."""
     resolved = settings or get_settings()
@@ -84,6 +116,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.started_at = datetime.now(UTC)
         yield
+        db_manager: DatabaseSessionManager | None = getattr(application.state, "db", None)
+        if db_manager is not None:
+            await db_manager.close()
 
     docs_url = "/docs" if resolved.docs_enabled else None
     redoc_url = "/redoc" if resolved.docs_enabled else None
@@ -92,9 +127,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title=resolved.app_name,
         version=resolved.app_version,
         description=(
-            "Incremental SaaS Tasks & Webhooks REST API featuring versioned `/api/v1` endpoints, "
-            "opaque Base64url cursor and offset pagination, strict Pydantic v2 contracts, "
-            "and RFC 9457 `application/problem+json` errors."
+            "Incremental SaaS Tasks & Webhooks REST API backed by PostgreSQL 16, "
+            "SQLAlchemy 2.0 async, Alembic migrations, keyset/offset pagination, "
+            "CTEs/Window Function analytics, and RFC 9457 `application/problem+json` errors."
         ),
         license_info={"name": "MIT", "url": "https://opensource.org/licenses/MIT"},
         openapi_tags=TAGS_METADATA,
@@ -103,8 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.state.started_at = datetime.now(UTC)
-    application.state.task_repo = InMemoryTaskRepository()
-    application.state.webhook_repo = InMemoryWebhookRepository()
+    _wire_repositories(application, resolved)
 
     application.add_middleware(RequestContextMiddleware, api_version=resolved.app_version)
     register_problem_handlers(application)

@@ -7,9 +7,11 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
 from pulsehook.domain.models import (
+    TaskAnalytics,
     TaskEntity,
     TaskPriority,
     TaskStatus,
+    WebhookAnalytics,
     WebhookEntity,
     WebhookEvent,
 )
@@ -238,3 +240,88 @@ class WebhookTestPreviewResponse(BaseModel):
     emitted_at: datetime
     dry_run: bool = True
     payload: WebhookPreviewData
+
+
+class TaskStatusBreakdown(BaseModel):
+    """Task count and percentage share for one status."""
+
+    status: TaskStatus
+    count: int = Field(ge=0)
+    share_pct: float = Field(ge=0.0, le=100.0)
+
+
+class TaskPriorityBreakdown(BaseModel):
+    """Task count, share and SQL window rank for one priority."""
+
+    priority: TaskPriority
+    count: int = Field(ge=0)
+    share_pct: float = Field(ge=0.0, le=100.0)
+    rank: int = Field(ge=1)
+
+
+class TaskStatsResponse(BaseModel):
+    """Aggregated task analytics computed via CTEs and window functions."""
+
+    total_tasks: int = Field(ge=0)
+    completion_rate_pct: float = Field(ge=0.0, le=100.0)
+    created_last_7_days: int = Field(ge=0)
+    by_status: list[TaskStatusBreakdown]
+    by_priority: list[TaskPriorityBreakdown]
+
+    @classmethod
+    def from_domain(cls, stats: TaskAnalytics) -> "TaskStatsResponse":
+        return cls(
+            total_tasks=stats.total_tasks,
+            completion_rate_pct=stats.completion_rate_pct,
+            created_last_7_days=stats.created_last_7_days,
+            by_status=[
+                TaskStatusBreakdown(status=s.status, count=s.count, share_pct=s.share_pct)
+                for s in stats.by_status
+            ],
+            by_priority=[
+                TaskPriorityBreakdown(
+                    priority=p.priority,
+                    count=p.count,
+                    share_pct=p.share_pct,
+                    rank=p.rank,
+                )
+                for p in stats.by_priority
+            ],
+        )
+
+
+class WebhookEventBreakdown(BaseModel):
+    """Webhook subscriber count, share and dense rank for one event type."""
+
+    event: WebhookEvent
+    subscriber_count: int = Field(ge=0)
+    share_pct: float = Field(ge=0.0, le=100.0)
+    rank: int = Field(ge=1)
+
+
+class WebhookStatsResponse(BaseModel):
+    """Aggregated webhook subscription analytics computed via CTEs and window functions."""
+
+    total_webhooks: int = Field(ge=0)
+    active_webhooks: int = Field(ge=0)
+    inactive_webhooks: int = Field(ge=0)
+    active_rate_pct: float = Field(ge=0.0, le=100.0)
+    by_event: list[WebhookEventBreakdown]
+
+    @classmethod
+    def from_domain(cls, stats: WebhookAnalytics) -> "WebhookStatsResponse":
+        return cls(
+            total_webhooks=stats.total_webhooks,
+            active_webhooks=stats.active_webhooks,
+            inactive_webhooks=stats.inactive_webhooks,
+            active_rate_pct=stats.active_rate_pct,
+            by_event=[
+                WebhookEventBreakdown(
+                    event=e.event,
+                    subscriber_count=e.subscriber_count,
+                    share_pct=e.share_pct,
+                    rank=e.rank,
+                )
+                for e in stats.by_event
+            ],
+        )

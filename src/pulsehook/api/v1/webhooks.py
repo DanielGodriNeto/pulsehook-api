@@ -1,4 +1,4 @@
-"""Versioned REST endpoints for Webhook subscription management."""
+"""Versioned REST endpoints for Webhook subscription management and analytics."""
 
 from datetime import UTC, datetime
 from typing import Annotated
@@ -6,11 +6,12 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from pulsehook.api.dependencies import get_webhook_repository
+from pulsehook.api.dependencies import get_analytics_repository, get_webhook_repository
 from pulsehook.api.v1.schemas import (
     WebhookCreate,
     WebhookPreviewData,
     WebhookResponse,
+    WebhookStatsResponse,
     WebhookTestPreviewResponse,
     WebhookUpdate,
 )
@@ -18,8 +19,7 @@ from pulsehook.core.pagination import (
     CursorPage,
     OffsetPage,
     PaginationMode,
-    paginate_by_cursor,
-    paginate_by_offset,
+    encode_cursor,
 )
 from pulsehook.core.problems import build_problem_responses
 from pulsehook.domain.exceptions import (
@@ -28,7 +28,7 @@ from pulsehook.domain.exceptions import (
     ResourceNotFoundError,
 )
 from pulsehook.domain.models import TaskStatus, WebhookEntity, WebhookEvent
-from pulsehook.domain.ports import WebhookFilter, WebhookRepository
+from pulsehook.domain.ports import AnalyticsRepository, WebhookFilter, WebhookRepository
 
 router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 
@@ -46,7 +46,7 @@ async def create_webhook(
     repo: Annotated[WebhookRepository, Depends(get_webhook_repository)],
 ) -> WebhookResponse:
     target_url = str(payload.target_url)
-    if repo.find_by_target_url(target_url) is not None:
+    if await repo.find_by_target_url(target_url) is not None:
         raise ConflictError(f"A webhook targeting '{target_url}' is already registered.")
 
     now = datetime.now(UTC)
@@ -60,7 +60,7 @@ async def create_webhook(
         created_at=now,
         updated_at=now,
     )
-    created = repo.create(entity)
+    created = await repo.create(entity)
     response.headers["Location"] = f"/api/v1/webhooks/{created.id}"
     return WebhookResponse.from_entity(created)
 
@@ -106,22 +106,40 @@ async def list_webhooks(
             "Pass pagination='cursor' instead."
         )
 
-    records = repo.list_all(WebhookFilter(is_active=is_active, event=event))
+    filters = WebhookFilter(is_active=is_active, event=event)
 
     if pagination == PaginationMode.OFFSET:
-        return paginate_by_offset(
-            records,
+        resolved_offset = offset or 0
+        items, total = await repo.list_offset(filters, limit=limit, offset=resolved_offset)
+        return OffsetPage(
+            items=[WebhookResponse.from_entity(item) for item in items],
+            total=total,
             limit=limit,
-            offset=offset or 0,
-            mapper=WebhookResponse.from_entity,
+            offset=resolved_offset,
+            has_next=(resolved_offset + limit) < total,
+            has_prev=resolved_offset > 0 and total > 0,
         )
 
-    return paginate_by_cursor(
-        records,
+    items, has_more = await repo.list_cursor(filters, limit=limit, cursor=cursor)
+    next_cursor = encode_cursor(items[-1].created_at, items[-1].id) if has_more and items else None
+    return CursorPage(
+        items=[WebhookResponse.from_entity(item) for item in items],
         limit=limit,
-        cursor=cursor,
-        mapper=WebhookResponse.from_entity,
+        next_cursor=next_cursor,
+        has_more=has_more,
     )
+
+
+@router.get(
+    "/stats",
+    response_model=WebhookStatsResponse,
+    tags=["Analytics"],
+    summary="Get aggregated webhook analytics (CTEs & Window Functions)",
+)
+async def get_webhook_stats(
+    analytics: Annotated[AnalyticsRepository, Depends(get_analytics_repository)],
+) -> WebhookStatsResponse:
+    return WebhookStatsResponse.from_domain(await analytics.get_webhook_analytics())
 
 
 @router.get(
@@ -134,7 +152,7 @@ async def get_webhook(
     webhook_id: UUID,
     repo: Annotated[WebhookRepository, Depends(get_webhook_repository)],
 ) -> WebhookResponse:
-    entity = repo.get(webhook_id)
+    entity = await repo.get(webhook_id)
     if entity is None:
         raise ResourceNotFoundError(f"Webhook '{webhook_id}' was not found.")
     return WebhookResponse.from_entity(entity)
@@ -151,12 +169,12 @@ async def update_webhook(
     payload: WebhookUpdate,
     repo: Annotated[WebhookRepository, Depends(get_webhook_repository)],
 ) -> WebhookResponse:
-    existing = repo.get(webhook_id)
+    existing = await repo.get(webhook_id)
     if existing is None:
         raise ResourceNotFoundError(f"Webhook '{webhook_id}' was not found.")
 
     next_url = str(payload.target_url) if payload.target_url is not None else existing.target_url
-    conflict = repo.find_by_target_url(next_url)
+    conflict = await repo.find_by_target_url(next_url)
     if conflict is not None and conflict.id != existing.id:
         raise ConflictError(f"A webhook targeting '{next_url}' is already registered.")
 
@@ -171,7 +189,7 @@ async def update_webhook(
         created_at=existing.created_at,
         updated_at=datetime.now(UTC),
     )
-    return WebhookResponse.from_entity(repo.update(updated))
+    return WebhookResponse.from_entity(await repo.update(updated))
 
 
 @router.delete(
@@ -184,7 +202,7 @@ async def delete_webhook(
     webhook_id: UUID,
     repo: Annotated[WebhookRepository, Depends(get_webhook_repository)],
 ) -> None:
-    if not repo.delete(webhook_id):
+    if not await repo.delete(webhook_id):
         raise ResourceNotFoundError(f"Webhook '{webhook_id}' was not found.")
 
 
@@ -202,7 +220,7 @@ async def preview_webhook_payload(
         Query(description="Optional event type override; defaults to first subscribed event."),
     ] = None,
 ) -> WebhookTestPreviewResponse:
-    entity = repo.get(webhook_id)
+    entity = await repo.get(webhook_id)
     if entity is None:
         raise ResourceNotFoundError(f"Webhook '{webhook_id}' was not found.")
 

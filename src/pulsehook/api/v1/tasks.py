@@ -1,4 +1,4 @@
-"""Versioned REST endpoints for Task management."""
+"""Versioned REST endpoints for Task management and analytics."""
 
 from datetime import UTC, datetime
 from typing import Annotated
@@ -6,19 +6,18 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from pulsehook.api.dependencies import get_task_repository
-from pulsehook.api.v1.schemas import TaskCreate, TaskResponse, TaskUpdate
+from pulsehook.api.dependencies import get_analytics_repository, get_task_repository
+from pulsehook.api.v1.schemas import TaskCreate, TaskResponse, TaskStatsResponse, TaskUpdate
 from pulsehook.core.pagination import (
     CursorPage,
     OffsetPage,
     PaginationMode,
-    paginate_by_cursor,
-    paginate_by_offset,
+    encode_cursor,
 )
 from pulsehook.core.problems import build_problem_responses
 from pulsehook.domain.exceptions import InvalidPaginationError, ResourceNotFoundError
 from pulsehook.domain.models import TaskEntity, TaskPriority, TaskStatus
-from pulsehook.domain.ports import TaskFilter, TaskRepository
+from pulsehook.domain.ports import AnalyticsRepository, TaskFilter, TaskRepository
 from pulsehook.domain.rules import validate_task_transition
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
@@ -48,7 +47,7 @@ async def create_task(
         created_at=now,
         updated_at=now,
     )
-    created = repo.create(entity)
+    created = await repo.create(entity)
     response.headers["Location"] = f"/api/v1/tasks/{created.id}"
     return TaskResponse.from_entity(created)
 
@@ -102,29 +101,45 @@ async def list_tasks(
             "Pass pagination='cursor' instead."
         )
 
-    records = repo.list_all(
-        TaskFilter(
-            status=status_filter,
-            priority=priority,
-            tag=tag.strip().lower() if tag else None,
-            search=search,
-        )
+    filters = TaskFilter(
+        status=status_filter,
+        priority=priority,
+        tag=tag.strip().lower() if tag else None,
+        search=search,
     )
 
     if pagination == PaginationMode.OFFSET:
-        return paginate_by_offset(
-            records,
+        resolved_offset = offset or 0
+        items, total = await repo.list_offset(filters, limit=limit, offset=resolved_offset)
+        return OffsetPage(
+            items=[TaskResponse.from_entity(item) for item in items],
+            total=total,
             limit=limit,
-            offset=offset or 0,
-            mapper=TaskResponse.from_entity,
+            offset=resolved_offset,
+            has_next=(resolved_offset + limit) < total,
+            has_prev=resolved_offset > 0 and total > 0,
         )
 
-    return paginate_by_cursor(
-        records,
+    items, has_more = await repo.list_cursor(filters, limit=limit, cursor=cursor)
+    next_cursor = encode_cursor(items[-1].created_at, items[-1].id) if has_more and items else None
+    return CursorPage(
+        items=[TaskResponse.from_entity(item) for item in items],
         limit=limit,
-        cursor=cursor,
-        mapper=TaskResponse.from_entity,
+        next_cursor=next_cursor,
+        has_more=has_more,
     )
+
+
+@router.get(
+    "/stats",
+    response_model=TaskStatsResponse,
+    tags=["Analytics"],
+    summary="Get aggregated task analytics (CTEs & Window Functions)",
+)
+async def get_task_stats(
+    analytics: Annotated[AnalyticsRepository, Depends(get_analytics_repository)],
+) -> TaskStatsResponse:
+    return TaskStatsResponse.from_domain(await analytics.get_task_analytics())
 
 
 @router.get(
@@ -137,7 +152,7 @@ async def get_task(
     task_id: UUID,
     repo: Annotated[TaskRepository, Depends(get_task_repository)],
 ) -> TaskResponse:
-    entity = repo.get(task_id)
+    entity = await repo.get(task_id)
     if entity is None:
         raise ResourceNotFoundError(f"Task '{task_id}' was not found.")
     return TaskResponse.from_entity(entity)
@@ -154,7 +169,7 @@ async def update_task(
     payload: TaskUpdate,
     repo: Annotated[TaskRepository, Depends(get_task_repository)],
 ) -> TaskResponse:
-    existing = repo.get(task_id)
+    existing = await repo.get(task_id)
     if existing is None:
         raise ResourceNotFoundError(f"Task '{task_id}' was not found.")
 
@@ -173,7 +188,7 @@ async def update_task(
         created_at=existing.created_at,
         updated_at=datetime.now(UTC),
     )
-    return TaskResponse.from_entity(repo.update(updated))
+    return TaskResponse.from_entity(await repo.update(updated))
 
 
 @router.delete(
@@ -186,5 +201,5 @@ async def delete_task(
     task_id: UUID,
     repo: Annotated[TaskRepository, Depends(get_task_repository)],
 ) -> None:
-    if not repo.delete(task_id):
+    if not await repo.delete(task_id):
         raise ResourceNotFoundError(f"Task '{task_id}' was not found.")
