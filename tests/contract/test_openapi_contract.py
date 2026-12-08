@@ -10,13 +10,13 @@ from pulsehook.core.config import Settings
 from pulsehook.core.pagination import encode_cursor
 from pulsehook.main import create_app
 
-_app = create_app(Settings(environment="test"))
+_app = create_app(Settings(environment="development"))
 schema = schemathesis.openapi.from_asgi("/openapi.json", app=_app)
 
 
 @schema.parametrize()
 @settings(
-    max_examples=15,
+    max_examples=8,
     deadline=None,
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much],
 )

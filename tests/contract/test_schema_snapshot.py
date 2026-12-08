@@ -22,6 +22,8 @@ async def test_openapi_schema_exposes_versioned_routes_and_rfc9457(
         "/api/v1/webhooks",
         "/api/v1/webhooks/{webhook_id}",
         "/api/v1/webhooks/{webhook_id}/test-preview",
+        "/api/v1/analytics/tasks",
+        "/api/v1/analytics/webhooks",
     }
     assert expected_paths.issubset(set(spec["paths"].keys()))
 

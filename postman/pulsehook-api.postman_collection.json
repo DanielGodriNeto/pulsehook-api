@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "a7a3e6b6-2f5c-4b92-8e44-2c6f60f9f101",
-    "name": "PulseHook API v0.2.0 Contract Suite",
-    "description": "End-to-end contract verification covering /healthz, /api/v1/tasks, /api/v1/webhooks, dual pagination (cursor & offset) and RFC 9457 error contracts.",
+    "name": "PulseHook API v0.3.0 Contract Suite",
+    "description": "End-to-end contract verification covering /healthz, /api/v1/tasks, /api/v1/webhooks, SQL analytics /stats endpoints, dual pagination (cursor & offset) and RFC 9457 error contracts.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -32,10 +32,10 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-              "pm.test('Version is 0.2.0', () => {",
+              "pm.test('Version is 0.3.0', () => {",
               "  const body = pm.response.json();",
               "  pm.expect(body.status).to.eql('ok');",
-              "  pm.expect(body.version).to.eql('0.2.0');",
+              "  pm.expect(body.version).to.eql('0.3.0');",
               "});",
               "pm.test('Correlation headers present', () => {",
               "  pm.response.to.have.header('X-Request-ID');",
@@ -159,6 +159,31 @@
       }
     },
     {
+      "name": "Task Analytics (/api/v1/analytics/tasks)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('CTE analytics payload valid', () => {",
+              "  pm.expect(body.total_tasks).to.be.above(0);",
+              "  pm.expect(body.by_status).to.be.an('array');",
+              "  pm.expect(body.by_priority).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/analytics/tasks"
+      }
+    },
+    {
       "name": "Cancel Task",
       "event": [
         {
@@ -252,6 +277,30 @@
           "raw": "{\n  \"name\": \"Contract Hook\",\n  \"target_url\": \"https://hooks.example.com/contract-check\",\n  \"events\": [\"task.created\", \"task.completed\"]\n}"
         },
         "url": "{{baseUrl}}/api/v1/webhooks"
+      }
+    },
+    {
+      "name": "Webhook Analytics (/api/v1/analytics/webhooks)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('CTE webhook analytics payload valid', () => {",
+              "  pm.expect(body.total_webhooks).to.be.above(0);",
+              "  pm.expect(body.by_event).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/analytics/webhooks"
       }
     },
     {
