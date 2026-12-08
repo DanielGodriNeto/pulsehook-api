@@ -92,7 +92,10 @@ def _normalize_openapi_problem_responses(schema: dict[str, object]) -> None:
 def _wire_repositories(application: FastAPI, settings: Settings) -> DatabaseSessionManager | None:
     """Configure PostgreSQL 16 or in-memory repositories on application.state."""
     if settings.database_url:
-        db = DatabaseSessionManager(settings.database_url)
+        db = DatabaseSessionManager(
+            settings.database_url,
+            use_null_pool=(settings.environment == "test"),
+        )
         application.state.db = db
         application.state.task_repo = PostgresTaskRepository(db)
         application.state.webhook_repo = PostgresWebhookRepository(db)

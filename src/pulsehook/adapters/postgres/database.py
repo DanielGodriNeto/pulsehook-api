@@ -9,18 +9,25 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import NullPool
 
 
 class DatabaseSessionManager:
     """Manages an async SQLAlchemy engine and session factory."""
 
-    def __init__(self, database_url: str) -> None:
-        self._engine: AsyncEngine = create_async_engine(
-            database_url,
-            pool_pre_ping=True,
-            pool_size=5,
-            max_overflow=10,
-        )
+    def __init__(self, database_url: str, *, use_null_pool: bool = False) -> None:
+        if use_null_pool:
+            self._engine: AsyncEngine = create_async_engine(
+                database_url,
+                poolclass=NullPool,
+            )
+        else:
+            self._engine = create_async_engine(
+                database_url,
+                pool_pre_ping=True,
+                pool_size=5,
+                max_overflow=10,
+            )
         self._sessionmaker: async_sessionmaker[AsyncSession] = async_sessionmaker(
             self._engine,
             expire_on_commit=False,
