@@ -1,4 +1,4 @@
-"""Pure domain entities and enumerations for tasks and webhooks."""
+"""Pure domain entities and enumerations for tasks, webhooks and analytics."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -60,3 +60,54 @@ class WebhookEntity:
     description: str | None
     created_at: datetime
     updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class StatusStat:
+    """Aggregated task count and share for one lifecycle status."""
+
+    status: TaskStatus
+    count: int
+    share_pct: float
+
+
+@dataclass(frozen=True, slots=True)
+class PriorityStat:
+    """Aggregated task count, share and rank for one priority level."""
+
+    priority: TaskPriority
+    count: int
+    share_pct: float
+    rank: int
+
+
+@dataclass(frozen=True, slots=True)
+class TaskAnalytics:
+    """Aggregated task analytics built via CTEs and window functions."""
+
+    total_tasks: int
+    completion_rate_pct: float
+    created_last_7_days: int
+    by_status: tuple[StatusStat, ...]
+    by_priority: tuple[PriorityStat, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class EventSubscriptionStat:
+    """Aggregated webhook subscriber count and dense rank per event type."""
+
+    event: WebhookEvent
+    subscriber_count: int
+    share_pct: float
+    rank: int
+
+
+@dataclass(frozen=True, slots=True)
+class WebhookAnalytics:
+    """Aggregated webhook subscription analytics."""
+
+    total_webhooks: int
+    active_webhooks: int
+    inactive_webhooks: int
+    active_rate_pct: float
+    by_event: tuple[EventSubscriptionStat, ...]
