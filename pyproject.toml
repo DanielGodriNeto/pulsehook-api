@@ -2,7 +2,6 @@
 name = "pulsehook-api"
 version = "0.1.0"
 description = "Incremental SaaS Tasks & Webhooks API engineered with FastAPI, Docker, Nginx TLS 1.3 and AWS OIDC."
-readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12"
 dependencies = [
