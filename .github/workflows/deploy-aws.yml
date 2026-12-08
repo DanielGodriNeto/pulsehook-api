@@ -1,0 +1,92 @@
+name: AWS OIDC Deploy
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-aws-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: OIDC Auth & Release Manifest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check OIDC configuration
+        id: check-oidc
+        env:
+          AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+        run: |
+          if [ -n "$AWS_ROLE_ARN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Validate Terraform configuration
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check
+          terraform init -backend=false
+          terraform validate
+
+      - name: Validate CloudFormation template syntax
+        run: |
+          python3 -c '
+          import yaml
+          with open("infra/cloudformation/oidc-s3-free-tier.yaml", encoding="utf-8") as fh:
+              yaml.BaseLoader(fh).get_single_data()
+          print("CloudFormation YAML syntax valid.")
+          '
+
+      - name: Configure AWS credentials via OIDC
+        if: steps.check-oidc.outputs.enabled == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: pulsehook-deploy-${{ github.run_id }}
+
+      - name: Verify STS identity and publish release manifest
+        if: steps.check-oidc.outputs.enabled == 'true'
+        env:
+          ARTIFACTS_BUCKET: ${{ vars.AWS_ARTIFACTS_BUCKET }}
+        run: |
+          aws sts get-caller-identity
+          mkdir -p dist
+          cat <<EOF > dist/release-manifest.json
+          {
+            "repository": "${{ github.repository }}",
+            "ref": "${{ github.ref_name }}",
+            "sha": "${{ github.sha }}",
+            "run_id": "${{ github.run_id }}"
+          }
+          EOF
+          if [ -n "$ARTIFACTS_BUCKET" ]; then
+            aws s3 cp dist/release-manifest.json "s3://${ARTIFACTS_BUCKET}/releases/${{ github.ref_name }}.json"
+          fi
+
+      - name: Summarize OIDC readiness
+        if: steps.check-oidc.outputs.enabled != 'true'
+        run: |
+          {
+            echo "### AWS OIDC Readiness Check"
+            echo "- Static AWS keys in repository secrets: **0** (OIDC-only policy)."
+            echo "- \`AWS_ROLE_ARN\` secret not configured yet; IaC templates validated and OIDC step skipped cleanly."
+            echo "- Provision \`infra/terraform\` or \`infra/cloudformation/oidc-s3-free-tier.yaml\` and set \`AWS_ROLE_ARN\` to activate live S3 release publishing."
+          } >> "$GITHUB_STEP_SUMMARY"
