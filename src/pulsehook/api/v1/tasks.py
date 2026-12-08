@@ -29,7 +29,7 @@ router = APIRouter(prefix="/tasks", tags=["Tasks"])
     response_model=TaskResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a new task",
-    responses=build_problem_responses(422),
+    responses=build_problem_responses(400, 422),
 )
 async def create_task(
     payload: TaskCreate,
@@ -147,7 +147,7 @@ async def get_task(
     "/{task_id}",
     response_model=TaskResponse,
     summary="Update task fields or transition status",
-    responses=build_problem_responses(404, 409, 422),
+    responses=build_problem_responses(400, 404, 409, 422),
 )
 async def update_task(
     task_id: UUID,

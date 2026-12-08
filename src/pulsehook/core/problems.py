@@ -62,6 +62,7 @@ def _problem_json_response(
     detail: str,
     type_uri: str,
     errors: list[FieldError] | None = None,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     problem = ProblemDetail(
         type=type_uri,
@@ -76,6 +77,7 @@ def _problem_json_response(
         status_code=status_code,
         content=problem.model_dump(exclude_none=True),
         media_type=PROBLEM_MEDIA_TYPE,
+        headers=headers,
     )
 
 
@@ -132,6 +134,7 @@ async def _handle_http_exception(request: Request, exc: Exception) -> JSONRespon
         title=title_map.get(http_exc.status_code, "HTTP error"),
         detail=detail,
         type_uri=f"https://pulsehook.dev/problems/http-{http_exc.status_code}",
+        headers=dict(http_exc.headers) if http_exc.headers else None,
     )
 
 

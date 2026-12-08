@@ -1,6 +1,7 @@
 """Pydantic v2 request and response schemas for /api/v1."""
 
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
@@ -13,6 +14,10 @@ from pulsehook.domain.models import (
     WebhookEvent,
 )
 
+NonBlankTitle = Annotated[str, Field(min_length=1, max_length=120, pattern=r"\S")]
+NonBlankWebhookName = Annotated[str, Field(min_length=2, max_length=80, pattern=r"\S")]
+TagStr = Annotated[str, Field(min_length=1, max_length=32, pattern=r"\S")]
+
 
 def _dedupe_str_list(values: list[str]) -> list[str]:
     seen: set[str] = set()
@@ -23,6 +28,12 @@ def _dedupe_str_list(values: list[str]) -> list[str]:
             seen.add(cleaned)
             ordered.append(cleaned)
     return ordered
+
+
+def _reject_numeric_datetime(value: object) -> object:
+    if isinstance(value, (bool, int, float)):
+        raise ValueError("Datetime value must be an ISO-8601 string, not a numeric timestamp.")
+    return value
 
 
 class TaskCreate(BaseModel):
@@ -41,20 +52,21 @@ class TaskCreate(BaseModel):
         },
     )
 
-    title: str = Field(min_length=1, max_length=120)
+    title: NonBlankTitle
     description: str | None = Field(default=None, max_length=1000)
     priority: TaskPriority = Field(default=TaskPriority.MEDIUM)
-    tags: list[str] = Field(default_factory=list, max_length=10)
+    tags: list[TagStr] = Field(default_factory=list, max_length=10)
     due_at: datetime | None = Field(default=None)
+
+    @field_validator("due_at", mode="before")
+    @classmethod
+    def validate_due_at_type(cls, value: object) -> object:
+        return _reject_numeric_datetime(value)
 
     @field_validator("tags")
     @classmethod
     def normalize_tags(cls, value: list[str]) -> list[str]:
-        normalized = _dedupe_str_list(value)
-        for tag in normalized:
-            if len(tag) > 32:
-                raise ValueError("Each tag must be at most 32 characters long.")
-        return normalized
+        return _dedupe_str_list(value)
 
 
 class TaskUpdate(BaseModel):
@@ -71,23 +83,24 @@ class TaskUpdate(BaseModel):
         },
     )
 
-    title: str | None = Field(default=None, min_length=1, max_length=120)
+    title: NonBlankTitle | None = Field(default=None)
     description: str | None = Field(default=None, max_length=1000)
     status: TaskStatus | None = Field(default=None)
     priority: TaskPriority | None = Field(default=None)
-    tags: list[str] | None = Field(default=None, max_length=10)
+    tags: list[TagStr] | None = Field(default=None, max_length=10)
     due_at: datetime | None = Field(default=None)
+
+    @field_validator("due_at", mode="before")
+    @classmethod
+    def validate_due_at_type(cls, value: object) -> object:
+        return _reject_numeric_datetime(value)
 
     @field_validator("tags")
     @classmethod
     def normalize_tags(cls, value: list[str] | None) -> list[str] | None:
         if value is None:
             return None
-        normalized = _dedupe_str_list(value)
-        for tag in normalized:
-            if len(tag) > 32:
-                raise ValueError("Each tag must be at most 32 characters long.")
-        return normalized
+        return _dedupe_str_list(value)
 
 
 class TaskResponse(BaseModel):
@@ -136,7 +149,7 @@ class WebhookCreate(BaseModel):
         },
     )
 
-    name: str = Field(min_length=2, max_length=80)
+    name: NonBlankWebhookName
     target_url: HttpUrl
     events: list[WebhookEvent] = Field(min_length=1, max_length=4)
     is_active: bool = Field(default=True)
@@ -159,7 +172,7 @@ class WebhookUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    name: str | None = Field(default=None, min_length=2, max_length=80)
+    name: NonBlankWebhookName | None = Field(default=None)
     target_url: HttpUrl | None = Field(default=None)
     events: list[WebhookEvent] | None = Field(default=None, min_length=1, max_length=4)
     is_active: bool | None = Field(default=None)

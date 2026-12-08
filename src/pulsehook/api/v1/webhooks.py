@@ -38,7 +38,7 @@ router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
     response_model=WebhookResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Register a webhook subscription",
-    responses=build_problem_responses(409, 422),
+    responses=build_problem_responses(400, 409, 422),
 )
 async def create_webhook(
     payload: WebhookCreate,
@@ -144,7 +144,7 @@ async def get_webhook(
     "/{webhook_id}",
     response_model=WebhookResponse,
     summary="Update a webhook subscription",
-    responses=build_problem_responses(404, 409, 422),
+    responses=build_problem_responses(400, 404, 409, 422),
 )
 async def update_webhook(
     webhook_id: UUID,
