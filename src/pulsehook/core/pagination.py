@@ -7,15 +7,12 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Generic, Literal, Protocol, TypeVar
+from typing import Literal, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
 from pulsehook.domain.exceptions import InvalidCursorError
-
-ItemT = TypeVar("ItemT")
-RecordT = TypeVar("RecordT", bound="KeysetRecord")
 
 
 class KeysetRecord(Protocol):
@@ -45,7 +42,7 @@ class CursorPayload:
     id: UUID
 
 
-class CursorPage(BaseModel, Generic[ItemT]):
+class CursorPage[ItemT](BaseModel):
     """Envelope returned by cursor-based pagination."""
 
     items: list[ItemT]
@@ -55,7 +52,7 @@ class CursorPage(BaseModel, Generic[ItemT]):
     pagination_mode: Literal["cursor"] = "cursor"
 
 
-class OffsetPage(BaseModel, Generic[ItemT]):
+class OffsetPage[ItemT](BaseModel):
     """Envelope returned by offset-based pagination."""
 
     items: list[ItemT]
@@ -117,7 +114,7 @@ def _keyset_sort_key(record: KeysetRecord) -> tuple[datetime, str]:
     return (ts, str(record.id))
 
 
-def paginate_by_cursor(
+def paginate_by_cursor[RecordT: KeysetRecord, ItemT](
     records: Sequence[RecordT],
     *,
     limit: int,
@@ -149,7 +146,7 @@ def paginate_by_cursor(
     )
 
 
-def paginate_by_offset(
+def paginate_by_offset[RecordT: KeysetRecord, ItemT](
     records: Sequence[RecordT],
     *,
     limit: int,
