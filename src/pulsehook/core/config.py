@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     environment: Literal["development", "staging", "production", "test"] = "development"
     api_prefix: str = "/api/v1"
     docs_enabled: bool = True
+    database_url: str | None = None
 
 
 @lru_cache
