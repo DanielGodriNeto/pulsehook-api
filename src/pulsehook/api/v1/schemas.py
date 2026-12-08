@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, UrlConstraints, field_validator
 
 from pulsehook.domain.models import (
     TaskAnalytics,
@@ -16,9 +16,15 @@ from pulsehook.domain.models import (
     WebhookEvent,
 )
 
-NonBlankTitle = Annotated[str, Field(min_length=1, max_length=120, pattern=r"\S")]
-NonBlankWebhookName = Annotated[str, Field(min_length=2, max_length=80, pattern=r"\S")]
-TagStr = Annotated[str, Field(min_length=1, max_length=32, pattern=r"\S")]
+_NON_BLANK_NO_NULL = r"^[^\u0000]*[^\u0000\u0085\s][^\u0000]*$"
+_SAFE_TEXT = r"^[^\u0000]*$"
+
+NonBlankTitle = Annotated[str, Field(min_length=1, max_length=120, pattern=_NON_BLANK_NO_NULL)]
+NonBlankWebhookName = Annotated[str, Field(min_length=2, max_length=80, pattern=_NON_BLANK_NO_NULL)]
+TagStr = Annotated[str, Field(min_length=1, max_length=32, pattern=_NON_BLANK_NO_NULL)]
+SafeDescription = Annotated[str, Field(max_length=1000, pattern=_SAFE_TEXT)]
+SafeWebhookDescription = Annotated[str, Field(max_length=300, pattern=_SAFE_TEXT)]
+WebhookUrl = Annotated[HttpUrl, UrlConstraints(max_length=512)]
 
 
 def _dedupe_str_list(values: list[str]) -> list[str]:
@@ -55,7 +61,7 @@ class TaskCreate(BaseModel):
     )
 
     title: NonBlankTitle
-    description: str | None = Field(default=None, max_length=1000)
+    description: SafeDescription | None = Field(default=None)
     priority: TaskPriority = Field(default=TaskPriority.MEDIUM)
     tags: list[TagStr] = Field(default_factory=list, max_length=10)
     due_at: datetime | None = Field(default=None)
@@ -86,7 +92,7 @@ class TaskUpdate(BaseModel):
     )
 
     title: NonBlankTitle | None = Field(default=None)
-    description: str | None = Field(default=None, max_length=1000)
+    description: SafeDescription | None = Field(default=None)
     status: TaskStatus | None = Field(default=None)
     priority: TaskPriority | None = Field(default=None)
     tags: list[TagStr] | None = Field(default=None, max_length=10)
@@ -152,10 +158,10 @@ class WebhookCreate(BaseModel):
     )
 
     name: NonBlankWebhookName
-    target_url: HttpUrl
+    target_url: WebhookUrl
     events: list[WebhookEvent] = Field(min_length=1, max_length=4)
     is_active: bool = Field(default=True)
-    description: str | None = Field(default=None, max_length=300)
+    description: SafeWebhookDescription | None = Field(default=None)
 
     @field_validator("events")
     @classmethod
@@ -175,10 +181,10 @@ class WebhookUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     name: NonBlankWebhookName | None = Field(default=None)
-    target_url: HttpUrl | None = Field(default=None)
+    target_url: WebhookUrl | None = Field(default=None)
     events: list[WebhookEvent] | None = Field(default=None, min_length=1, max_length=4)
     is_active: bool | None = Field(default=None)
-    description: str | None = Field(default=None, max_length=300)
+    description: SafeWebhookDescription | None = Field(default=None)
 
     @field_validator("events")
     @classmethod

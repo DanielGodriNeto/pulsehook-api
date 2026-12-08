@@ -6,8 +6,8 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from pulsehook.api.dependencies import get_analytics_repository, get_task_repository
-from pulsehook.api.v1.schemas import TaskCreate, TaskResponse, TaskStatsResponse, TaskUpdate
+from pulsehook.api.dependencies import get_task_repository
+from pulsehook.api.v1.schemas import TaskCreate, TaskResponse, TaskUpdate
 from pulsehook.core.pagination import (
     CursorPage,
     OffsetPage,
@@ -17,7 +17,7 @@ from pulsehook.core.pagination import (
 from pulsehook.core.problems import build_problem_responses
 from pulsehook.domain.exceptions import InvalidPaginationError, ResourceNotFoundError
 from pulsehook.domain.models import TaskEntity, TaskPriority, TaskStatus
-from pulsehook.domain.ports import AnalyticsRepository, TaskFilter, TaskRepository
+from pulsehook.domain.ports import TaskFilter, TaskRepository
 from pulsehook.domain.rules import validate_task_transition
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
@@ -128,18 +128,6 @@ async def list_tasks(
         next_cursor=next_cursor,
         has_more=has_more,
     )
-
-
-@router.get(
-    "/stats",
-    response_model=TaskStatsResponse,
-    tags=["Analytics"],
-    summary="Get aggregated task analytics (CTEs & Window Functions)",
-)
-async def get_task_stats(
-    analytics: Annotated[AnalyticsRepository, Depends(get_analytics_repository)],
-) -> TaskStatsResponse:
-    return TaskStatsResponse.from_domain(await analytics.get_task_analytics())
 
 
 @router.get(

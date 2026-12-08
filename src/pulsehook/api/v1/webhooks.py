@@ -6,12 +6,11 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from pulsehook.api.dependencies import get_analytics_repository, get_webhook_repository
+from pulsehook.api.dependencies import get_webhook_repository
 from pulsehook.api.v1.schemas import (
     WebhookCreate,
     WebhookPreviewData,
     WebhookResponse,
-    WebhookStatsResponse,
     WebhookTestPreviewResponse,
     WebhookUpdate,
 )
@@ -28,7 +27,7 @@ from pulsehook.domain.exceptions import (
     ResourceNotFoundError,
 )
 from pulsehook.domain.models import TaskStatus, WebhookEntity, WebhookEvent
-from pulsehook.domain.ports import AnalyticsRepository, WebhookFilter, WebhookRepository
+from pulsehook.domain.ports import WebhookFilter, WebhookRepository
 
 router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 
@@ -128,18 +127,6 @@ async def list_webhooks(
         next_cursor=next_cursor,
         has_more=has_more,
     )
-
-
-@router.get(
-    "/stats",
-    response_model=WebhookStatsResponse,
-    tags=["Analytics"],
-    summary="Get aggregated webhook analytics (CTEs & Window Functions)",
-)
-async def get_webhook_stats(
-    analytics: Annotated[AnalyticsRepository, Depends(get_analytics_repository)],
-) -> WebhookStatsResponse:
-    return WebhookStatsResponse.from_domain(await analytics.get_webhook_analytics())
 
 
 @router.get(
