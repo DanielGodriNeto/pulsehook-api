@@ -3,6 +3,21 @@
 All notable changes to this project are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-08
+
+### Added
+- **PostgreSQL 16 (`postgres:16-alpine`)** service in `docker-compose.yml` with persistent volume, `pg_isready` healthcheck, and startup Alembic migrations.
+- **SQLAlchemy 2.0 Async + `asyncpg`** persistence adapters (`PostgresTaskRepository`, `PostgresWebhookRepository`, `PostgresAnalyticsRepository`) implementing the existing `Protocol` ports without breaking any `/api/v1` route contracts.
+- **SQL Keyset Cursor Pagination** executed directly in PostgreSQL (`(created_at, id) < ($1, $2)` with `ORDER BY created_at DESC, id DESC LIMIT limit + 1`) backed by composite descending and GIN indexes.
+- **Async Alembic migrations** (`alembic/env.py`, `20261208_0001_initial_schema.py`) creating `tasks` and `webhooks` tables, check/unique constraints, composite indexes, and GIN indexes, verified with `upgrade -> downgrade -> upgrade` in CI.
+- **Two SQL Analytics Endpoints** (`GET /api/v1/analytics/tasks` and `GET /api/v1/analytics/webhooks`) powered by **CTEs** and **Window Functions** (`SUM(...) OVER ()`, `RANK() OVER (...)`, `DENSE_RANK() OVER (...)`, `UNNEST(events)`).
+- Reproducible 50,000-row benchmark (`scripts/benchmark_explain.py`) and `EXPLAIN (ANALYZE, BUFFERS)` report in [`docs/sql-explain.md`](docs/sql-explain.md) showing `6.012 ms -> 0.053 ms` (`113.4x`) on keyset cursor + status filtering and `9.158 ms -> 0.047 ms` (`194.9x`) on array tag queries (`1,180 -> 5` shared buffers).
+
+### Fixed
+- Isolated `asyncpg` connections via `NullPool` when `environment="test"` to prevent cross-loop `Future` errors under `pytest-asyncio`.
+- Separated analytics routes under `/api/v1/analytics/*` to eliminate dynamic `{task_id}` / `{webhook_id}` UUID path collision on `405 Method Not Allowed` checks.
+- Aligned OpenAPI JSON Schema constraints (`WebhookUrl` `maxLength: 512` and null-byte exclusion patterns) directly with PostgreSQL `VARCHAR(512)` and UTF-8 column rules caught by Schemathesis v4.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

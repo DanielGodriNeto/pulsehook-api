@@ -18,13 +18,11 @@
   <rect class="panel" x="16" y="16" width="848" height="248" rx="6"/>
 
   <text class="mono k" x="38" y="44">INCREMENTAL RELEASE CLIMB (1 COURSE = 1 GIT TAG)</text>
-  <text class="mono dim" x="720" y="44">2 / 9 RELEASES LIVE</text>
+  <text class="mono dim" x="720" y="44">3 / 9 RELEASES LIVE</text>
 
-  <!-- Progress bar -->
   <rect x="38" y="56" width="804" height="7" rx="3.5" fill="#2b3640"/>
-  <rect x="38" y="56" width="179" height="7" rx="3.5" fill="#e0a458"/>
+  <rect x="38" y="56" width="268" height="7" rx="3.5" fill="#e0a458"/>
 
-  <!-- Left column: v0.1 to v0.5 -->
   <circle cx="48" cy="96" r="5" fill="#e0a458"/>
   <text class="mono done-t" x="64" y="100">v0.1.0</text>
   <text class="sans done-s" x="128" y="100">AWS Cloud · Docker · Nginx TLS · OIDC</text>
@@ -33,11 +31,11 @@
   <text class="mono done-t" x="64" y="134">v0.2.0</text>
   <text class="sans done-s" x="128" y="134">FastAPI /api/v1 · Cursor/Offset · Schemathesis</text>
 
-  <circle cx="48" cy="164" r="5" fill="none" stroke="#58a6ff" stroke-width="1.5"/>
-  <text class="mono pend-t" x="64" y="168">v0.3.0</text>
-  <text class="sans pend-s" x="128" y="168">PostgreSQL 16 · SQLAlchemy 2.0 · Alembic</text>
+  <circle cx="48" cy="164" r="5" fill="#e0a458"/>
+  <text class="mono done-t" x="64" y="168">v0.3.0</text>
+  <text class="sans done-s" x="128" y="168">PostgreSQL 16 · SQLAlchemy 2.0 · Alembic · CTEs</text>
 
-  <circle cx="48" cy="198" r="5" fill="none" stroke="#5d7488" stroke-width="1.5"/>
+  <circle cx="48" cy="198" r="5" fill="none" stroke="#58a6ff" stroke-width="1.5"/>
   <text class="mono pend-t" x="64" y="202">v0.4.0</text>
   <text class="sans pend-s" x="128" y="202">JWT OAuth2 · Argon2 · Stripe HMAC</text>
 
@@ -45,7 +43,6 @@
   <text class="mono pend-t" x="64" y="236">v0.5.0</text>
   <text class="sans pend-s" x="128" y="236">Async httpx retries · Shutdown · cProfile</text>
 
-  <!-- Right column: v0.6 to v2.0 -->
   <line x1="452" y1="84" x2="452" y2="244" stroke="#2b3640" stroke-width="1"/>
 
   <circle cx="480" cy="96" r="5" fill="none" stroke="#5d7488" stroke-width="1.5"/>
@@ -65,5 +62,5 @@
   <text class="sans pend-s" x="560" y="202">Idempotency · DLQ · Expand-Contract · STRIDE</text>
 
   <rect x="476" y="220" width="356" height="26" rx="4" fill="#0f1419" stroke="#2b3640"/>
-  <text class="mono dim" x="490" y="237">ACTIVE CREDENTIALS: AWS Cloud + HackerRank REST</text>
+  <text class="mono dim" x="490" y="237">CREDENTIALS: AWS Cloud · REST API · HackerRank SQL</text>
 </svg>
