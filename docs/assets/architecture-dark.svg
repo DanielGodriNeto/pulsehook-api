@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 340" width="880" height="340" role="img" aria-label="PulseHook System Architecture">
+  <defs>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#e0a458"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff"/>
+    </marker>
+    <style>
+      .bg { fill: #0f1419; }
+      .box { fill: #131a22; stroke: #2b3640; stroke-width: 1.3; }
+      .box-hl { fill: #161f29; stroke: #2f74b5; stroke-width: 1.4; }
+      .box-aws { fill: #191612; stroke: #e0a458; stroke-width: 1.3; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .h { fill: #e6edf3; font-size: 13px; font-weight: 700; }
+      .s { fill: #8b949e; font-size: 11px; }
+      .k { fill: #7d8a96; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; }
+      .amber { fill: #e0a458; }
+      .blue { fill: #79b8ff; }
+      .line-a { stroke: #e0a458; stroke-width: 1.6; fill: none; }
+      .line-b { stroke: #58a6ff; stroke-width: 1.6; fill: none; }
+      .dash-b { stroke: #58a6ff; stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="880" height="340" rx="8"/>
+
+  <!-- Runtime Section -->
+  <rect x="20" y="18" width="840" height="170" rx="6" fill="none" stroke="#2b3640"/>
+  <rect x="34" y="10" width="210" height="16" fill="#0f1419"/>
+  <text class="mono k" x="42" y="22">RUNTIME DATA PLANE (DOCKER)</text>
+
+  <rect class="box" x="38" y="48" width="136" height="106" rx="5"/>
+  <text class="sans h" x="54" y="76">Client / Swagger</text>
+  <text class="mono s" x="54" y="98">curl / Newman</text>
+  <text class="mono s" x="54" y="116">:80 -&gt; 301</text>
+  <text class="mono s amber" x="54" y="134">:443 TLS 1.3</text>
+
+  <path class="line-a" d="M 174 101 L 210 101" marker-end="url(#arrow-amber)"/>
+
+  <rect class="box" x="216" y="48" width="170" height="106" rx="5"/>
+  <text class="sans h" x="232" y="76">Nginx 1.27 Alpine</text>
+  <text class="mono s" x="232" y="98">TLS 1.2 / 1.3 + H2</text>
+  <text class="mono s" x="232" y="116">HSTS · nosniff · DENY</text>
+  <text class="mono s blue" x="232" y="134">Auto SAN cert dev</text>
+
+  <path class="line-a" d="M 386 101 L 422 101" marker-end="url(#arrow-amber)"/>
+
+  <rect class="box-hl" x="428" y="48" width="206" height="106" rx="5"/>
+  <text class="sans h" x="444" y="76">FastAPI (/api/v1)</text>
+  <text class="mono s" x="444" y="98">Pydantic v2 · RFC 9457</text>
+  <text class="mono s" x="444" y="116">Cursor &amp; Offset paging</text>
+  <text class="mono s amber" x="444" y="134">Non-root · Read-only FS</text>
+
+  <path class="line-b" d="M 634 101 L 670 101" marker-end="url(#arrow-blue)"/>
+
+  <rect class="box" x="676" y="48" width="166" height="106" rx="5"/>
+  <text class="sans h" x="692" y="76">Domain &amp; Ports</text>
+  <text class="mono s" x="692" y="98">State machine rules</text>
+  <text class="mono s" x="692" y="116">Repository Protocols</text>
+  <text class="mono s blue" x="692" y="134">In-Memory (v0.3: PG16)</text>
+
+  <!-- CI/CD & AWS Section -->
+  <rect x="20" y="206" width="840" height="116" rx="6" fill="none" stroke="#2b3640"/>
+  <rect x="34" y="198" width="248" height="16" fill="#0f1419"/>
+  <text class="mono k" x="42" y="210">CI/CD &amp; KEYLESS CLOUD PLANE (OIDC)</text>
+
+  <rect class="box" x="38" y="226" width="236" height="78" rx="5"/>
+  <text class="sans h" x="54" y="252">GitHub Actions Quality Gate</text>
+  <text class="mono s" x="54" y="272">ruff · mypy --strict · pytest-cov</text>
+  <text class="mono s blue" x="54" y="290">Schemathesis + Newman HTTPS</text>
+
+  <path class="line-b" d="M 274 265 L 316 265" marker-end="url(#arrow-blue)"/>
+
+  <rect class="box-aws" x="322" y="226" width="218" height="78" rx="5"/>
+  <text class="sans h amber" x="338" y="252">AWS STS (OIDC Trust)</text>
+  <text class="mono s" x="338" y="272">AssumeRoleWithWebIdentity</text>
+  <text class="mono s" x="338" y="290">Scoped to main + tags/v*</text>
+
+  <path class="line-a" d="M 540 254 L 588 248" marker-end="url(#arrow-amber)"/>
+  <path class="dash-b" d="M 540 278 L 588 284" marker-end="url(#arrow-blue)"/>
+
+  <rect class="box-aws" x="594" y="222" width="248" height="40" rx="5"/>
+  <text class="mono h" x="610" y="246">S3 Bucket <tspan class="s">(AES256 · Private)</tspan></text>
+
+  <rect class="box" x="594" y="268" width="248" height="40" rx="5"/>
+  <text class="mono h" x="610" y="292">EC2 t3.micro <tspan class="s">(Optional · SSM)</tspan></text>
+</svg>

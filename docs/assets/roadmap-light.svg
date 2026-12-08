@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 280" width="880" height="280" role="img" aria-label="PulseHook Release Roadmap v0.1 to v2.0">
+  <defs>
+    <style>
+      .bg { fill: #f6f8fa; }
+      .panel { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.2; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .k { fill: #6e7781; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+      .done-t { fill: #b4690e; font-size: 12.5px; font-weight: 700; }
+      .done-s { fill: #1f2328; font-size: 11.5px; }
+      .pend-t { fill: #0969da; font-size: 12.5px; font-weight: 600; }
+      .pend-s { fill: #57606a; font-size: 11.5px; }
+      .dim { fill: #6e7781; font-size: 11px; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="880" height="280" rx="8"/>
+  <rect class="panel" x="16" y="16" width="848" height="248" rx="6"/>
+
+  <text class="mono k" x="38" y="44">INCREMENTAL RELEASE CLIMB (1 COURSE = 1 GIT TAG)</text>
+  <text class="mono dim" x="720" y="44">2 / 9 RELEASES LIVE</text>
+
+  <rect x="38" y="56" width="804" height="7" rx="3.5" fill="#d0d7de"/>
+  <rect x="38" y="56" width="179" height="7" rx="3.5" fill="#b4690e"/>
+
+  <circle cx="48" cy="96" r="5" fill="#b4690e"/>
+  <text class="mono done-t" x="64" y="100">v0.1.0</text>
+  <text class="sans done-s" x="128" y="100">AWS Cloud · Docker · Nginx TLS · OIDC</text>
+
+  <circle cx="48" cy="130" r="5" fill="#b4690e"/>
+  <text class="mono done-t" x="64" y="134">v0.2.0</text>
+  <text class="sans done-s" x="128" y="134">FastAPI /api/v1 · Cursor/Offset · Schemathesis</text>
+
+  <circle cx="48" cy="164" r="5" fill="none" stroke="#0969da" stroke-width="1.5"/>
+  <text class="mono pend-t" x="64" y="168">v0.3.0</text>
+  <text class="sans pend-s" x="128" y="168">PostgreSQL 16 · SQLAlchemy 2.0 · Alembic</text>
+
+  <circle cx="48" cy="198" r="5" fill="none" stroke="#6e7781" stroke-width="1.5"/>
+  <text class="mono pend-t" x="64" y="202">v0.4.0</text>
+  <text class="sans pend-s" x="128" y="202">JWT OAuth2 · Argon2 · Stripe HMAC</text>
+
+  <circle cx="48" cy="232" r="5" fill="none" stroke="#6e7781" stroke-width="1.5"/>
+  <text class="mono pend-t" x="64" y="236">v0.5.0</text>
+  <text class="sans pend-s" x="128" y="236">Async httpx retries · Shutdown · cProfile</text>
+
+  <line x1="452" y1="84" x2="452" y2="244" stroke="#d0d7de" stroke-width="1"/>
+
+  <circle cx="480" cy="96" r="5" fill="none" stroke="#6e7781" stroke-width="1.5"/>
+  <text class="mono pend-t" x="496" y="100">v0.6.0</text>
+  <text class="sans pend-s" x="560" y="100">Redis Cache · Rate Limit 429 · Worker</text>
+
+  <circle cx="480" cy="130" r="5" fill="none" stroke="#6e7781" stroke-width="1.5"/>
+  <text class="mono pend-t" x="496" y="134">v0.7.0</text>
+  <text class="sans pend-s" x="560" y="134">AWS Lambda Event Processor + S3</text>
+
+  <circle cx="480" cy="164" r="5" fill="none" stroke="#6e7781" stroke-width="1.5"/>
+  <text class="mono pend-t" x="496" y="168">v1.0.0</text>
+  <text class="sans pend-s" x="560" y="168">structlog · OTel · Prometheus/Grafana · Trivy</text>
+
+  <circle cx="480" cy="198" r="5" fill="none" stroke="#6e7781" stroke-width="1.5"/>
+  <text class="mono pend-t" x="496" y="202">v2.0.0</text>
+  <text class="sans pend-s" x="560" y="202">Idempotency · DLQ · Expand-Contract · STRIDE</text>
+
+  <rect x="476" y="220" width="356" height="26" rx="4" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text class="mono dim" x="490" y="237">ACTIVE CREDENTIALS: AWS Cloud + HackerRank REST</text>
+</svg>
