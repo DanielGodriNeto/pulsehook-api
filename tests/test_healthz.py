@@ -1,18 +1,18 @@
-"""Tests for the /healthz endpoint."""
+"""Tests for the /healthz endpoint and middleware headers."""
 
-from fastapi.testclient import TestClient
+import httpx
 
 from pulsehook import __version__
-from pulsehook.core.config import Settings
-from pulsehook.main import create_app
 
 
-def test_healthz_returns_ok_and_version() -> None:
-    app = create_app(Settings(environment="test"))
-    with TestClient(app) as client:
-        response = client.get("/healthz")
+async def test_healthz_returns_ok_and_version(client: httpx.AsyncClient) -> None:
+    response = await client.get("/healthz", headers={"X-Request-ID": "trace-health-001"})
 
     assert response.status_code == 200
+    assert response.headers["X-Request-ID"] == "trace-health-001"
+    assert response.headers["X-API-Version"] == __version__
+    assert float(response.headers["X-Process-Time-Ms"]) >= 0.0
+
     payload = response.json()
     assert payload["status"] == "ok"
     assert payload["service"] == "pulsehook-api"
